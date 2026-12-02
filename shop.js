@@ -50,10 +50,10 @@ function wireBag(el,refresh){
  el.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{const ls=lines();ls.splice(+btn.dataset.remove,1);write('cart',ls);refresh()});
  el.querySelectorAll('[data-line]').forEach(input=>input.onchange=()=>{const ls=lines();ls[+input.dataset.line].qty=Math.max(1,Math.min(99,Math.round(Number(input.value))||1));write('cart',ls);refresh()});
 }
-function modal(p){
+function modal(p,src=p&&photo(p)){
  const d=document.createElement('dialog');d.className='sdialog '+(p?'szoom':'sbag');d.setAttribute('aria-label',p?'Product photograph':'Shopping bag');
  document.body.append(d);
- function show(){d.innerHTML='<button class="sclose">Close</button>'+(p?`<img src="${photo(p)}" alt="${p.name} enlarged">`:bagHTML());d.querySelector('.sclose').onclick=()=>d.close();wireBag(d,show);d.querySelectorAll('a').forEach(a=>a.onclick=()=>d.close())}
+ function show(){d.innerHTML='<button class="sclose">Close</button>'+(p?`<img src="${src}" alt="${p.name} enlarged">`:bagHTML());d.querySelector('.sclose').onclick=()=>d.close();wireBag(d,show);d.querySelectorAll('a').forEach(a=>a.onclick=()=>d.close())}
  show();d.onclose=()=>d.remove();d.showModal();
 }
 export function shop(route,root){
@@ -66,9 +66,20 @@ export function shop(route,root){
  }
  if(route.startsWith('product/')&&p){
  const wishText=()=>wishes().includes(p.id)?'Remove from wishlist':'Save to wishlist';
- el.innerHTML=crumb+`<section class="sproduct"><div><button class="sphoto" aria-label="Enlarge product photograph"><img src="${photo(p)}" alt="${p.name} with the signature artwork"></button><div class="sangles"><button data-view="full">Full piece</button><button data-view="crop">Detail crop</button><button data-view="zoom">Zoom</button></div></div><div class="sinfo"><small>${p.group}</small><h1>${p.name}</h1><p class="sprice">${money(p.price)}</p><p>${p.description}</p><form><label>Proposed colour<select name="color">${colors.map(c=>'<option>'+c+'</option>').join('')}</select></label>${p.group==='Apparel'?'<label>Size<select name="size">'+sizes.map(s=>'<option '+(s==='M'?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':''}<label>Quantity<input name="qty" required type="number" min="1" max="99" value="1"></label><button class="ssolid">Add to bag</button></form><button class="swish">${wishText()}</button>${note}</div></section><h2>You may also like</h2><div class="sgrid">${[...products.filter(x=>x.id!==p.id&&x.group===p.group),...products.filter(x=>x.group!==p.group)].slice(0,3).map(card).join('')}</div>`;
- const shot=el.querySelector('.sphoto');shot.onclick=()=>modal(p);
- el.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>b.dataset.view==='zoom'?modal(p):shot.classList.toggle('scrop',b.dataset.view==='crop'));
+ el.innerHTML=crumb+`<section class="sproduct"><div><button class="sphoto" aria-label="Enlarge product photograph"><img src="${photo(p)}" alt="${p.name} with the signature artwork"></button><div class="sangles"><button data-view="full">Full piece</button><button data-view="crop">Detail crop</button>${p.id==="01"?'<button data-view="lifestyle">Ivory · on model</button>':''}<button data-view="zoom">Zoom</button></div></div><div class="sinfo"><small>${p.group}</small><h1>${p.name}</h1><p class="sprice">${money(p.price)}</p><p>${p.description}</p><form><label>Proposed colour<select name="color">${colors.map(c=>'<option>'+c+'</option>').join('')}</select></label>${p.group==='Apparel'?'<label>Size<select name="size">'+sizes.map(s=>'<option '+(s==='M'?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':''}<label>Quantity<input name="qty" required type="number" min="1" max="99" value="1"></label><button class="ssolid">Add to bag</button></form><button class="swish">${wishText()}</button>${note}</div></section><h2>You may also like</h2><div class="sgrid">${[...products.filter(x=>x.id!==p.id&&x.group===p.group),...products.filter(x=>x.group!==p.group)].slice(0,3).map(card).join('')}</div>`;
+ const shot=el.querySelector('.sphoto'), image=shot.querySelector('img');
+ const galleryButtons=[...el.querySelectorAll('[data-view]')];
+ function selectPhoto(view){
+  if(view==='zoom'){modal(p,image.src);return;}
+  image.src=view==='lifestyle'?'assets/products/01-lifestyle.webp':photo(p);
+  image.alt=view==='lifestyle'?'The signature ivory T-shirt worn on the Jamaican coast':p.name+' with the approved I Choose Me! artwork';
+  shot.classList.toggle('scrop',view==='crop');
+  galleryButtons.filter(b=>b.dataset.view!=='zoom').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+ }
+ shot.onclick=()=>modal(p,image.src);
+ galleryButtons.forEach(b=>b.onclick=()=>selectPhoto(b.dataset.view));
+ selectPhoto('full');
+ if(p.id==='01')el.querySelector('[name=color]').onchange=e=>selectPhoto(e.target.value==='Ivory'?'lifestyle':'full');
  el.querySelector('.swish').onclick=e=>{const w=wishes();write('wishlist',w.includes(p.id)?w.filter(id=>id!==p.id):[...w,p.id]);e.target.textContent=wishText()};
  el.querySelector('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),color=f.get('color'),size=f.get('size')||'',qty=Number(f.get('qty')),ls=lines(),existing=ls.find(l=>l.id===p.id&&l.color===color&&l.size===size);if(existing)existing.qty=Math.min(99,existing.qty+qty);else ls.push({id:p.id,color,size,qty});write('cart',ls);modal(null)};return
  }
